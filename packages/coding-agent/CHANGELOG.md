@@ -19,6 +19,7 @@
 
 ### Fixed
 
+- Waiting on services and killing local jobs no longer stall for 30 seconds when the daemon is unresponsive ([#1](https://github.com/docxology/oh-my-pi/pull/1) by [@docxology](https://github.com/docxology))
 - The status line draws the auto thinking marker and the resolved level icon with a space between them instead of touching as one glyph ([#22512](https://github.com/can1357/oh-my-pi/pull/22512) by [@akainth015](https://github.com/akainth015))
 - The environment variable guide no longer lists unused terminal flags. It now says `PI_NO_SYNC_OUTPUT` disables synchronized output only when set to `1`, and lists the other values that turn it on or off ([#22538](https://github.com/can1357/oh-my-pi/pull/22538) by [@eggpeat](https://github.com/eggpeat))
 - When a stream goes quiet after showing part of a reply, omp keeps that text so recovery can continue from it and drops unfinished tool calls ([#22511](https://github.com/can1357/oh-my-pi/pull/22511) by [@yeongjunyoo](https://github.com/yeongjunyoo))

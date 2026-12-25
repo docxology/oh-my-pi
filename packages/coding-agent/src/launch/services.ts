@@ -30,6 +30,13 @@ import { cfgLaunchEnabled, cfgLaunchOwnerNotifications, cfgLaunchPersist } from 
 
 /** Unit kind of every named service. */
 const SERVICE_KIND = "proc";
+/** How long a tolerant service lookup waits on the daemon before continuing with local job/agent state. */
+export const SERVICE_LOOKUP_TIMEOUT_MS = 1_000;
+/** Bound one daemon lookup without cancelling the caller's own abort signal. */
+function withServiceLookupTimeout(signal: AbortSignal | undefined, timeoutMs: number): AbortSignal {
+	const timeout = AbortSignal.timeout(timeoutMs);
+	return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
 const SERVICE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$/;
 const SERVICE_NAME_RULE = "Service name must be 1-48 letters, numbers, dots, underscores, or hyphens";
 
@@ -314,9 +321,11 @@ export async function listServices(session: ToolSession, signal?: AbortSignal): 
 export async function listServicesTolerant(
 	session: ToolSession,
 	signal?: AbortSignal,
+	timeoutMs = SERVICE_LOOKUP_TIMEOUT_MS,
 ): Promise<{ services: UnitSnapshot[]; error?: string }> {
+	const lookupSignal = withServiceLookupTimeout(signal, timeoutMs);
 	try {
-		return { services: await listServices(session, signal) };
+		return { services: await listServices(session, lookupSignal) };
 	} catch (error) {
 		if (signal?.aborted) throw error;
 		const message = error instanceof Error ? error.message : String(error);
@@ -329,8 +338,10 @@ export async function findService(
 	session: ToolSession,
 	name: string,
 	signal?: AbortSignal,
+	timeoutMs?: number,
 ): Promise<UnitSnapshot | undefined> {
-	return (await listServices(session, signal)).find(unit => unit.key === name);
+	const lookupSignal = timeoutMs === undefined ? signal : withServiceLookupTimeout(signal, timeoutMs);
+	return (await listServices(session, lookupSignal)).find(unit => unit.key === name);
 }
 
 /** Output log of a service unit, as the daemon writes it. */

@@ -19,6 +19,7 @@ import {
 import { collapseCommand } from "../cli/ps-model";
 import type { UnitSnapshot } from "../daemon/daemon-types";
 import {
+	SERVICE_LOOKUP_TIMEOUT_MS,
 	findService,
 	listServicesTolerant,
 	modeService,
@@ -482,7 +483,7 @@ export class ProcProtocolHandler implements ProtocolHandler {
 		let service: UnitSnapshot | undefined;
 		if (cfgLaunchEnabled.get(session.settings)) {
 			try {
-				service = await findService(session, id, context?.signal);
+				service = await findService(session, id, context?.signal, SERVICE_LOOKUP_TIMEOUT_MS);
 			} catch (error) {
 				// Killing an in-process job or agent needs no daemon. Skipping the
 				// lookup only loses the job/service collision check, which cannot be
