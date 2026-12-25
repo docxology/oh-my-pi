@@ -14,6 +14,7 @@
 
 ### Changed
 
+- Repeated URL reads in one session reuse a recent fetch for 30 seconds instead of downloading and rendering the page again ([#2](https://github.com/docxology/oh-my-pi/pull/2) by [@docxology](https://github.com/docxology))
 - When a hashline edit anchors on lines no read showed, the rejection prints the rows around them too and every shown row counts as read, so an edit off by a row or two applies on the resend; a header with no ops now names the op forms to put under it
 - `git://diff` and `git://commit` no longer drop patches on large files and automatically spill patches over 64 KiB to `local://<N>.log` ([#22496](https://github.com/can1357/oh-my-pi/pull/22496) by [@asuffield](https://github.com/asuffield)).
 
