@@ -341,7 +341,7 @@ function handshake(conn: IpcConnection, token: string, handlers: LinkHandlers): 
 	return promise;
 }
 
-function requestTimeoutMs(operation: DaemonOp): number {
+export function daemonRequestTimeoutMs(operation: DaemonOp): number {
 	switch (operation.op) {
 		case "open":
 			if (operation.awaitReady === false) return DEFAULT_REQUEST_TIMEOUT_MS;
@@ -352,7 +352,7 @@ function requestTimeoutMs(operation: DaemonOp): number {
 		case "stop":
 			return operation.timeoutMs + TIMEOUT_SLACK_MS;
 		case "logs":
-			return operation.follow ? operation.timeoutMs + TIMEOUT_SLACK_MS : DEFAULT_REQUEST_TIMEOUT_MS;
+			return operation.timeoutMs + TIMEOUT_SLACK_MS;
 		case "call":
 			return CALL_TIMEOUT_MS;
 		case "upgrade":
@@ -509,7 +509,7 @@ class DaemonConnection implements DaemonClient {
 		if (signal?.aborted) throw abortError(operation.op);
 		const id = crypto.randomUUID();
 		const { promise, resolve, reject } = Promise.withResolvers<unknown>();
-		const timeoutMs = requestTimeoutMs(operation);
+		const timeoutMs = daemonRequestTimeoutMs(operation);
 		const timer = setTimeout(() => {
 			const pending = this.#pending.get(id);
 			if (!pending) return;
