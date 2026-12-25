@@ -495,6 +495,59 @@ async function persistReadUrlArtifact(
 	return artifact;
 }
 
+/** How long a fetched URL stays reusable for repeated reads. */
+const URL_READ_CACHE_TTL_MS = 30_000;
+/** Bound per-client cached URL results. */
+const URL_READ_CACHE_MAX_ENTRIES = 32;
+/** Do not retain giant page bodies in the session cache. */
+const URL_READ_CACHE_MAX_CHARS = 256 * 1024;
+const urlReadCaches = new WeakMap<ToolSession, Map<string, { entry: ReadUrlEntry; expiresAt: number }>>();
+
+function urlReadCacheKey(session: ToolSession, url: string, raw: boolean): string {
+	const model = session.getActiveModel?.();
+	return [
+		raw ? "raw" : "rendered",
+		url,
+		model ? `${model.provider}/${model.id}` : "",
+		cfgBrowserEnabled.get(session.settings) ? "browser" : "http",
+		cfgProvidersFetch.get(session.settings),
+	].join("\0");
+}
+
+function getCachedUrlRead(session: ToolSession, key: string): ReadUrlEntry | undefined {
+	const cache = urlReadCaches.get(session);
+	const cached = cache?.get(key);
+	if (!cache || !cached) return undefined;
+	if (cached.expiresAt <= Date.now()) {
+		cache.delete(key);
+		return undefined;
+	}
+	// Refresh insertion order so the Map acts as a small LRU.
+	cache.delete(key);
+	cache.set(key, cached);
+	return cached.entry;
+}
+
+function cacheUrlRead(session: ToolSession, key: string, entry: ReadUrlEntry): void {
+	let cache = urlReadCaches.get(session);
+	if (!cache) {
+		cache = new Map();
+		urlReadCaches.set(session, cache);
+	}
+	cache.delete(key);
+	cache.set(key, { entry, expiresAt: Date.now() + URL_READ_CACHE_TTL_MS });
+	while (cache.size > URL_READ_CACHE_MAX_ENTRIES) {
+		const oldest = cache.keys().next().value;
+		if (oldest === undefined) break;
+		cache.delete(oldest);
+	}
+}
+
+async function attachReadUrlArtifact(session: ToolSession, entry: ReadUrlEntry): Promise<ReadUrlEntry> {
+	const artifact = await persistReadUrlArtifact(session, entry.output);
+	return { ...entry, artifactId: artifact?.id, artifactPath: artifact?.path };
+}
+
 /** Fetch and render a URL for a read or search operation. */
 export async function fetchReadUrl(
 	session: ToolSession,
@@ -505,6 +558,10 @@ export async function fetchReadUrl(
 	const { path: url, raw = false } = params;
 	const timeout = clampTimeout("fetch", 30, cfgToolsMaxTimeout.get(session.settings));
 	if (signal?.aborted) throw new ToolAbortError();
+
+	const cacheKey = urlReadCacheKey(session, url, raw);
+	const cached = getCachedUrlRead(session, cacheKey);
+	if (cached) return options?.ensureArtifact ? attachReadUrlArtifact(session, cached) : cached;
 
 	const ctx: RenderContext = { session, raw, timeout, signal };
 	let result =
@@ -518,11 +575,7 @@ export async function fetchReadUrl(
 	const output = raw
 		? result.content
 		: `URL: ${result.finalUrl}\nContent-Type: ${result.contentType}\nMethod: ${result.method}\n${notes}\n---\n\n${result.content}`;
-	const artifact = options?.ensureArtifact ? await persistReadUrlArtifact(session, output) : undefined;
-
-	return {
-		artifactId: artifact?.id,
-		artifactPath: artifact?.path,
+	const entry: ReadUrlEntry = {
 		details: {
 			kind: "url",
 			url: result.url,
@@ -537,6 +590,17 @@ export async function fetchReadUrl(
 		output,
 		content: result.content,
 	};
+	// Failed/blocked pages may succeed on a retry, and images/giant bodies are not worth
+	// retaining. A cached successful text page saves a whole URL fetch for repeated reads.
+	if (
+		!entry.image &&
+		entry.details.method !== "failed" &&
+		entry.details.method !== "blocked" &&
+		output.length <= URL_READ_CACHE_MAX_CHARS
+	) {
+		cacheUrlRead(session, cacheKey, entry);
+	}
+	return options?.ensureArtifact ? attachReadUrlArtifact(session, entry) : entry;
 }
 
 /** A `q` that reads as a jq filter (`.items[0]`, `[.[] | .id]`, `keys`) rather than a search term. */
