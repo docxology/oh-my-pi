@@ -15,11 +15,13 @@
 ### Changed
 
 - Full transcript rewrites reuse serialized lines for unchanged entries instead of re-stringifying the whole session ([#3](https://github.com/docxology/oh-my-pi/pull/3) by [@docxology](https://github.com/docxology))
+- Repeated URL reads in one session reuse a recent fetch for 30 seconds instead of downloading and rendering the page again ([#2](https://github.com/docxology/oh-my-pi/pull/2) by [@docxology](https://github.com/docxology))
 - When a hashline edit anchors on lines no read showed, the rejection prints the rows around them too and every shown row counts as read, so an edit off by a row or two applies on the resend; a header with no ops now names the op forms to put under it
 - `git://diff` and `git://commit` no longer drop patches on large files and automatically spill patches over 64 KiB to `local://<N>.log` ([#22496](https://github.com/can1357/oh-my-pi/pull/22496) by [@asuffield](https://github.com/asuffield)).
 
 ### Fixed
 
+- Waiting on services and killing local jobs no longer stall for 30 seconds when the daemon is unresponsive ([#1](https://github.com/docxology/oh-my-pi/pull/1) by [@docxology](https://github.com/docxology))
 - The status line draws the auto thinking marker and the resolved level icon with a space between them instead of touching as one glyph ([#22512](https://github.com/can1357/oh-my-pi/pull/22512) by [@akainth015](https://github.com/akainth015))
 - The environment variable guide no longer lists unused terminal flags. It now says `PI_NO_SYNC_OUTPUT` disables synchronized output only when set to `1`, and lists the other values that turn it on or off ([#22538](https://github.com/can1357/oh-my-pi/pull/22538) by [@eggpeat](https://github.com/eggpeat))
 - When a stream goes quiet after showing part of a reply, omp keeps that text so recovery can continue from it and drops unfinished tool calls ([#22511](https://github.com/can1357/oh-my-pi/pull/22511) by [@yeongjunyoo](https://github.com/yeongjunyoo))

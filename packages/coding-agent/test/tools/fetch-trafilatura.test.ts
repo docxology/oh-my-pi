@@ -310,3 +310,45 @@ describe("URL site handlers use their session settings", () => {
 		});
 	});
 });
+
+describe("URL read cache", () => {
+	it("reuses a recent page for repeated reads through the same client", async () => {
+		let requests = 0;
+		const fetch = mockFetch(() => {
+			requests++;
+			return html(`<main><h1>Cached page</h1><p>${"Repeated read body. ".repeat(12)}</p></main>`);
+		});
+		const toolSession = { ...session(), fetch };
+		const path = `${ORIGIN}/cache-test`;
+
+		const first = await fetchReadUrl(toolSession, { path });
+		const afterFirst = requests;
+		const second = await fetchReadUrl(toolSession, { path });
+
+		expect(afterFirst).toBeGreaterThan(0);
+		expect(requests).toBe(afterFirst);
+		expect(second.content).toBe(first.content);
+		expect(second.details.finalUrl).toBe(`${ORIGIN}/cache-test`);
+	});
+
+	it("does not reuse a failed page", async () => {
+		let requests = 0;
+		let ok = false;
+		const fetch = mockFetch(() => {
+			requests++;
+			return ok
+				? html("<main><h1>Recovered</h1><p>Content now available.</p></main>")
+				: new Response("missing", { status: 404 });
+		});
+		const toolSession = { ...session(), fetch };
+		const path = `${ORIGIN}/cache-failure`;
+
+		await fetchReadUrl(toolSession, { path });
+		const afterFailure = requests;
+		ok = true;
+		const recovered = await fetchReadUrl(toolSession, { path });
+
+		expect(recovered.content).toContain("Content now available");
+		expect(requests).toBeGreaterThan(afterFailure);
+	});
+});
