@@ -1238,6 +1238,8 @@ export class SessionManager {
 	readonly #persist: boolean;
 	readonly #storage: SessionStorage;
 	readonly #blobs: BlobStore;
+	/** Serialized JSONL lines per entry, reused when a full rewrite re-serializes an unchanged transcript. */
+	readonly #lineCache = new WeakMap<FileEntry, string>();
 	/**
 	 * history.db holding this session's idle recap journal; undefined: the
 	 * process agent dir's, resolved on every write. See {@link setRecapJournalPath}.
@@ -2029,7 +2031,16 @@ export class SessionManager {
 	}
 
 	#lineFor(entry: FileEntry): string {
-		return `${stringifyJson(prepareEntryForPersistence(entry, this.#blobs)) ?? "null"}\n`;
+		// The header is mutable (title/source updates); every other entry is
+		// append-only except for the explicitly invalidated rollback/sanitize paths.
+		if (entry.type === "session") {
+			return `${stringifyJson(prepareEntryForPersistence(entry, this.#blobs)) ?? "null"}\n`;
+		}
+		const cached = this.#lineCache.get(entry);
+		if (cached !== undefined) return cached;
+		const line = `${stringifyJson(prepareEntryForPersistence(entry, this.#blobs)) ?? "null"}\n`;
+		this.#lineCache.set(entry, line);
+		return line;
 	}
 	#recordDurableAppend(line: string): void {
 		this.#expectedDiskSize = (this.#expectedDiskSize ?? 0) + Buffer.byteLength(line, "utf8");
@@ -2768,6 +2779,7 @@ export class SessionManager {
 			if (typeof entry.activeLeafId === "string") {
 				entry.activeLeafId = retainedAncestor(entry.activeLeafId);
 			}
+			this.#lineCache.delete(entry);
 		}
 		const restoredLeaf = retainedAncestor(batch.externalLeafChanged ? batch.externalLeafId : batch.preBatchLeafId);
 		this.#entries = retained;
@@ -5073,6 +5085,7 @@ export class SessionManager {
 			if (sanitized === entry.message) continue;
 
 			entry.message = sanitized;
+			this.#lineCache.delete(entry);
 			changed = true;
 		}
 		if (changed) this.#bodyRevision++;
