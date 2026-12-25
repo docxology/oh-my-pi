@@ -350,8 +350,13 @@ export function serviceUnitLogPath(unit: UnitSnapshot): string {
 }
 
 /** Output log of service `name`; undefined when the daemon has no such service. */
-export async function serviceLogPath(session: ToolSession, name: string): Promise<string | undefined> {
-	const unit = await findService(session, name);
+export async function serviceLogPath(
+	session: ToolSession,
+	name: string,
+	signal?: AbortSignal,
+): Promise<string | undefined> {
+	const { services } = await listServicesTolerant(session, signal);
+	const unit = services.find(item => item.key === name);
 	return unit ? serviceUnitLogPath(unit) : undefined;
 }
 

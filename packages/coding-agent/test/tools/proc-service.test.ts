@@ -771,3 +771,25 @@ describe("bash services via proc://", () => {
 		}
 	});
 });
+
+describe("proc:// log location", () => {
+	it("does not hang when the daemon never answers", async () => {
+		const spy = vi.spyOn(daemonClient, "daemonClient").mockResolvedValue(
+			stubClient((_operation, signal) => {
+				const { promise, reject } = Promise.withResolvers<never>();
+				signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+				return promise;
+			}),
+		);
+		const session = toolSession(undefined, undefined, { launch: true });
+		try {
+			const located = await Promise.race([
+				new ProcProtocolHandler().locate(parseProc("slow-service"), { session }),
+				Bun.sleep(2_500).then(() => "still-waiting"),
+			]);
+			expect(located).toBeNull();
+		} finally {
+			spy.mockRestore();
+		}
+	});
+});
