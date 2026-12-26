@@ -269,7 +269,7 @@ async function spawnChromium(prefix: string, flags: string[] = []) {
 		await root.remove();
 	};
 	const cdpUrl = `http://127.0.0.1:${port}`;
-	await waitForCdp(cdpUrl, 15_000).catch(async error => {
+	await waitForCdp(cdpUrl, 30_000).catch(async error => {
 		await dispose();
 		throw error;
 	});

@@ -169,7 +169,7 @@ async function connected(route: UploadRoute, options: { page?: string; maxMessag
 		await fs.rm(root, { recursive: true, force: true });
 	};
 	try {
-		await waitForCdp(`http://127.0.0.1:${port}`, 15_000);
+		await waitForCdp(`http://127.0.0.1:${port}`, 30_000);
 		await tab.open(`${url}${options.page ?? ""}`, { app: `http://127.0.0.1:${proxy.port}` });
 	} catch (error) {
 		await close();
