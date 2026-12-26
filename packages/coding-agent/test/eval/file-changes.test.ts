@@ -1,6 +1,7 @@
-import { describe, expect, it } from "bun:test";
+import { beforeEach, describe, expect, it } from "bun:test";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { openDaemonTouch } from "@oh-my-pi/pi-coding-agent/daemon/touch-client";
 import { EvalTool } from "@oh-my-pi/pi-coding-agent/tools/eval";
 import type { FileChange } from "@oh-my-pi/pi-coding-agent/tools/file-changes";
 import { TempDir } from "@oh-my-pi/pi-utils/temp";
@@ -8,6 +9,19 @@ import { evalToolSandbox, PYTHON_INTEGRATION } from "../helpers/codingagen-11";
 import { commitFiles, initRepo } from "../helpers/tcodingagen38";
 
 const sandbox = evalToolSandbox("eval-file-changes", { trackFileChanges: true });
+
+// Each test gets a fresh agent dir (and so a fresh daemon endpoint); start that daemon before the cell
+// runs so a loaded runner's startup does not race the route the cell's own file I/O needs.
+beforeEach(async () => {
+	for (let attempt = 0; attempt < 2; attempt++) {
+		const route = await openDaemonTouch(`file-changes-warmup-${attempt}`);
+		if (route) {
+			route.close();
+			return;
+		}
+		await Bun.sleep(100);
+	}
+});
 
 const CELLS = {
 	js: [
