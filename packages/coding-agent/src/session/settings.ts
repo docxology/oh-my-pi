@@ -1138,7 +1138,7 @@ export const cfgProvidersWebSearchTimeoutSeconds = register({
 		tab: "providers",
 		group: "Services",
 		label: "Web Search Timeout",
-		description: `Hard timeout for each provider's search transport before web_search advances to the next fallback, in seconds (maximum ${MAX_WEB_SEARCH_TIMEOUT_SECONDS})`,
+		description: `Hard timeout for each provider's search transport before web_search advances to the next fallback, in seconds (maximum ${MAX_WEB_SEARCH_TIMEOUT_SECONDS}). Automatic fallback stops after that timeout plus up to one minute of fallback time.`,
 		options: [
 			{ value: "30", label: "30 seconds" },
 			{ value: "60", label: "1 minute" },

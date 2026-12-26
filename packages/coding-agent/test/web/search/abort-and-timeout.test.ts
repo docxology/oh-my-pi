@@ -272,6 +272,46 @@ describe("executeSearch abort propagation", () => {
 		expect(note.length).toBeLessThan(320);
 	});
 
+	it("reserves fallback time after a provider timeout", async () => {
+		let firstTimeoutMs: number | undefined;
+		const stalling = async (params: SearchParams): Promise<SearchResponse> => {
+			firstTimeoutMs = params.timeoutMs;
+			const timeout = AbortSignal.timeout(params.timeoutMs ?? 60_000);
+			const signal = params.signal ? AbortSignal.any([params.signal, timeout]) : timeout;
+			const { promise, reject } = Promise.withResolvers<never>();
+			if (signal.aborted) reject(signal.reason);
+			else signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+			return promise;
+		};
+		const fallbackSearch = answering("brave");
+		const context = await chain([fakeProvider("exa", stalling), fakeProvider("brave", fallbackSearch)], 0.1);
+
+		const result = await runSearchQuery({ query: "anything" }, context);
+
+		expect(firstTimeoutMs).toBe(100);
+		expect(fallbackSearch).toHaveBeenCalledTimes(1);
+		expect(result.details.response.provider).toBe("brave");
+		expect(result.content[0]?.text).toContain("Fallback result");
+	});
+
+	it("bounds a stalled provider that ignores its abort signal", async () => {
+		const fallbackSearch = answering("brave");
+		const context = await chain(
+			[
+				fakeProvider("exa", () => Promise.withResolvers<SearchResponse>().promise),
+				fakeProvider("brave", fallbackSearch),
+			],
+			0.05,
+		);
+
+		const startedAt = Date.now();
+		const result = await runSearchQuery({ query: "anything" }, context);
+
+		expect(Date.now() - startedAt).toBeLessThan(1_000);
+		expect(fallbackSearch).not.toHaveBeenCalled();
+		expect(result.details.error).toContain("web search time budget exhausted");
+	});
+
 	it("treats a request model override as a single explicit candidate", async () => {
 		const fallbackSearch = answering("brave", "Hidden fallback");
 		const context = await chain([

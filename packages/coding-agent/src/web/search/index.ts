@@ -11,7 +11,7 @@ import { type Api, type AssistantMessage, type AuthStorage, type Model, tokenUsa
 import type { FileTouchingTool } from "../../tools/earlier-calls";
 import { calculateCost } from "@oh-my-pi/pi-catalog/models";
 import { modelKind } from "@oh-my-pi/pi-catalog/types";
-import { formatAge, formatCount, prompt, truncate } from "@oh-my-pi/pi-utils";
+import { formatAge, formatCount, prompt, truncate, untilAborted } from "@oh-my-pi/pi-utils";
 import { cfgOffline } from "../../config/auxiliary-model-policy";
 import { ModelRegistry } from "../../config/model-registry";
 import { type RoleChainCandidate, resolveModelRoleValue, resolveRoleChain } from "../../config/model-resolver";
@@ -198,6 +198,8 @@ function fallbackNotes(failed: readonly SearchFailureDetail[], served: { label: 
 
 /** How long an engine that answered HTTP 429 is skipped by the automatic chain. */
 const RATE_LIMIT_COOLDOWN_MS = 5 * 60 * 1000;
+/** Fallback room after the first provider's timeout, in milliseconds. */
+const WEB_SEARCH_FALLBACK_BUDGET_MS = DEFAULT_WEB_SEARCH_TIMEOUT_SECONDS * 1_000;
 /**
  * Engines (`provider/id`) that answered HTTP 429, with when the automatic chain may
  * try them again. A keyless engine's free tier (Parallel, Exa) rate-limits for minutes,
@@ -400,8 +402,21 @@ async function executeSearch(
 	const scopeMisses: { provider: SearchProvider; error: SearchProviderError }[] = [];
 	// The tool result holds the text; this is the only place a search's tokens reach session totals.
 	const journal = journalCompletion(options.usageLedger, { purpose: "web-search", usageOnly: true });
+	// A long automatic chain must not multiply the configured provider timeout by every
+	// candidate. Preserve one full configured attempt and at most one default-timeout
+	// fallback window; fast failures still walk the chain normally.
+	const totalBudgetMs = timeoutMs + Math.min(timeoutMs, WEB_SEARCH_FALLBACK_BUDGET_MS);
+	const budgetDeadline = Date.now() + totalBudgetMs;
+	const budgetController = new AbortController();
+	const budgetTimer = setTimeout(() => {
+		budgetController.abort(new Error("web search time budget exhausted"));
+	}, totalBudgetMs);
+	using _budgetCleanup = {
+		[Symbol.dispose]: () => clearTimeout(budgetTimer),
+	};
 	for (const candidate of expanded) {
 		if (offline && !offlineEligible(candidate.model, options.sessionModel)) continue;
+		if (budgetDeadline - Date.now() <= 0) break;
 		let provider: SearchProvider | undefined;
 		const candidateMeta = { id: candidate.model.id, label: candidate.model.name };
 		lastProvider = candidateMeta;
@@ -450,6 +465,12 @@ async function executeSearch(
 			availableProviderCount++;
 			lastProvider = provider;
 
+			const remainingForSearch = budgetDeadline - Date.now();
+			if (remainingForSearch <= 0) {
+				throw new Error("web search time budget exhausted");
+			}
+			const attemptTimeoutMs = Math.min(timeoutMs, remainingForSearch);
+			const attemptSignal = signal ? AbortSignal.any([signal, budgetController.signal]) : budgetController.signal;
 			const sentAt = Date.now();
 			const searchParams: SearchParams = {
 				query: params.query,
@@ -460,8 +481,8 @@ async function executeSearch(
 				maxOutputTokens: params.max_tokens,
 				numSearchResults: params.num_search_results,
 				temperature: params.temperature,
-				signal,
-				timeoutMs,
+				signal: attemptSignal,
+				timeoutMs: attemptTimeoutMs,
 				authStorage,
 				model,
 				thinkingLevel: candidate.thinkingLevel,
@@ -471,7 +492,10 @@ async function executeSearch(
 			};
 			// An extension may own the request for its provider's models; availability stays the backend's.
 			const extensionSearch = modelRegistry.getProviderWebSearch(model.provider);
-			const response = await (extensionSearch ? extensionSearch(searchParams) : provider.search(searchParams));
+			const searchProvider = provider;
+			const response = await untilAborted(attemptSignal, () =>
+				extensionSearch ? extensionSearch(searchParams) : searchProvider.search(searchParams),
+			);
 			// Before any rejection below: a response a later check discards was still billed.
 			const billed = searchUsageMessage(model, response, Date.now() - sentAt);
 			if (billed) journal?.(billed);
@@ -553,8 +577,17 @@ async function executeSearch(
 			// summary error), masking the cancellation.
 			throwIfAborted(signal);
 			failedResponseProvider = provider?.id ?? "none";
-			failures.push({ provider: provider ?? candidateMeta, error });
-			if (error instanceof SearchProviderError && error.status === 429) {
+			const budgetExhausted = budgetController.signal.aborted && !signal?.aborted;
+			const recordedError =
+				budgetExhausted && provider
+					? new SearchProviderError(
+							provider.id,
+							`web search time budget exhausted after ${(totalBudgetMs / 1_000).toFixed(1)}s while waiting for ${provider.label}`,
+							504,
+						)
+					: error;
+			failures.push({ provider: provider ?? candidateMeta, error: recordedError });
+			if (recordedError instanceof SearchProviderError && recordedError.status === 429) {
 				rateLimitedUntil.set(engineKey, Date.now() + RATE_LIMIT_COOLDOWN_MS);
 			}
 		}
