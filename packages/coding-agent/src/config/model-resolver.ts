@@ -438,8 +438,8 @@ interface ModelPoolIndexes {
 	partial?: Map<string, Model<Api>[]>;
 }
 
-const kPoolIndexes = Symbol("model-resolver.poolIndexes");
-type IndexedPool = readonly Model<Api>[] & { [kPoolIndexes]?: ModelPoolIndexes };
+const poolIndexesByRows = new WeakMap<readonly Model<Api>[], ModelPoolIndexes>();
+type IndexedPool = readonly Model<Api>[];
 let recentPoolIndexes: WeakRef<ModelPoolIndexes> | undefined;
 
 /**
@@ -448,7 +448,8 @@ let recentPoolIndexes: WeakRef<ModelPoolIndexes> | undefined;
  * membership, metadata replacements, and preference tie order all invalidate it.
  */
 function indexesForPool(rows: IndexedPool): ModelPoolIndexes {
-	if (rows[kPoolIndexes]) return rows[kPoolIndexes];
+	const cached = poolIndexesByRows.get(rows);
+	if (cached) return cached;
 	const recent = recentPoolIndexes?.deref();
 	let index: ModelPoolIndexes;
 	if (recent && recent.rows.length === rows.length && rows.every((row, i) => row === recent.rows[i])) {
@@ -459,7 +460,7 @@ function indexesForPool(rows: IndexedPool): ModelPoolIndexes {
 		index = { rows: Object.isFrozen(rows) ? rows : rows.slice() };
 		recentPoolIndexes = new WeakRef(index);
 	}
-	if (Object.isExtensible(rows)) rows[kPoolIndexes] = index;
+	poolIndexesByRows.set(rows, index);
 	return index;
 }
 

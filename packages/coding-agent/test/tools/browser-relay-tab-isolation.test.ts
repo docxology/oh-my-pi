@@ -873,13 +873,26 @@ describe.skipIf(!CHROMIUM_AVAILABLE)("relay tab ownership", () => {
 	chrome.tabs.get(tabId).then(settle);
 	return promise;
 })()`);
+			// Wait for the bridge's PDF download to finish while the viewer still shows it. Leaving
+			// immediately can race the extension's tab update on another socket; the tab's saved
+			// download then survives the move off the viewer for the wait below.
+			await fixture.inExtension(`(async () => {
+				const url = ${JSON.stringify(pdfUrl)};
+				const deadline = Date.now() + 30_000;
+				for (;;) {
+					const items = await chrome.downloads.search({});
+					if (items.some(item => (item.url === url || item.finalUrl === url) && item.state === "complete")) return true;
+					if (Date.now() > deadline) throw new Error("PDF download did not complete: " + JSON.stringify(items));
+					await new Promise(resolve => setTimeout(resolve, 100));
+				}
+			})()`);
 			await run(name, `await tab.goto(${JSON.stringify(`${fixture.origin}/download`)});`, 20_000);
-			const result = await run(name, "return await tab.waitForDownload({ timeout: 10000 });", 20_000);
+			const result = await run(name, "return await tab.waitForDownload({ timeout: 30000 });", 40_000);
 			const saved = result.returnValue as BrowserDownload;
 			expect(saved).toMatchObject({ mimeType: "application/pdf", state: "complete" });
 			expect(await Bun.file(saved.path).text()).toBe(PDF);
 		});
-	}, 60_000);
+	}, 90_000);
 
 	it("saves a file the page fetches with the user's session", async () => {
 		await withRelay(async ({ fixture, open }) => {

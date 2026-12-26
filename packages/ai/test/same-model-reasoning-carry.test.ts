@@ -269,10 +269,10 @@ describe("same-model reasoning carry", () => {
 	});
 
 	it.each([
-		["deepseek-v4-flash", true],
-		["deepseek-v4.1-flash", false],
-	] as const)("carries DeepSeek reasoning to %s only on the same revision", (id, same) => {
-		const source: Source = { provider: "openrouter", api: "openrouter", model: "deepseek/deepseek-v4-flash" };
+		["deepseek-v4-flash", "deepseek/deepseek-v4-flash", false],
+		["deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash", true],
+	] as const)("carries DeepSeek reasoning to %s only on the same revision", (id, sourceModel, same) => {
+		const source: Source = { provider: "openrouter", api: "openrouter", model: sourceModel };
 		const wire = completionsAssistant(
 			target("openai-completions", "deepseek", id),
 			history(priorTurn(source, fieldSignature)),

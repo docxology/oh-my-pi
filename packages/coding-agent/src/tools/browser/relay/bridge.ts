@@ -3033,8 +3033,9 @@ export class RelayBridge {
 	 */
 	#watchPdfNavigation(tab: TabState, method: string, params: Record<string, unknown> | undefined): void {
 		if (method === "Page.frameNavigated" && isRecord(params?.frame) && !isChildFrame(params.frame)) {
-			const pdf = this.#tabPdfs.get(tab.tabKey);
-			if (pdf && !pdf.shown && params.frame.url !== pdf.url) this.#tabPdfs.delete(tab.tabKey);
+			// A tab update can lag the CDP navigation on its separate socket. Leave an unshown PDF for
+			// the tab's own busy/complete events to drop, so a viewer commit that already happened still
+			// lets the grace timer save it instead of this cross-socket race dropping it first.
 			return;
 		}
 		if (params?.type !== "Document" || typeof params.requestId !== "string") return;

@@ -62,8 +62,9 @@ describe("JsonLexer string scan", () => {
 	});
 
 	it("keeps escape-dense strings linear", () => {
-		// Equal total input; rescanning the remaining string per unit would scale with its length.
-		expect(lexCost("a\\\\", 16_384, 8) / lexCost("a\\\\", 2_048, 64)).toBeLessThan(3);
+		// Equal total input; rescanning the remaining string per unit would scale with its length
+		// (roughly 8x for the 8x unit size). Keep margin for shared-runner timing noise.
+		expect(lexCost("a\\\\", 16_384, 8) / lexCost("a\\\\", 2_048, 64)).toBeLessThan(5);
 	});
 
 	it("shares one backslash search across escape-free sibling strings", () => {

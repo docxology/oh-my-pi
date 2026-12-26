@@ -120,7 +120,7 @@ describe("auth-gateway POST /v1/audio/transcriptions", () => {
 				responseFormat: "json",
 				language: "en",
 				fileName: "sample.wav",
-				mimeType: "audio/x-wav",
+				mimeType: "audio/wav",
 				audio: AUDIO,
 			},
 		]);

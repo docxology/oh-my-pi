@@ -1187,6 +1187,24 @@ function ensureLegacyPiOverridesReady(): Promise<void> {
 
 let isLegacyPiSpecifierShimInstalled = false;
 
+// Host modules must resolve canonical imports natively; remapping them to the
+// bundled virtual shim makes the shim's own loader self-cycle under Bun (and
+// in source mode makes the shim's `export * from "@oh-my-pi/pi-ai"` a self-cycle).
+// In an npm bundle the host is the package that holds `dist/cli.js`; in source
+// mode it is `packages/` in the monorepo or `node_modules/@oh-my-pi/` installed.
+const HOST_MODULES_ROOT = isCompiledBinary()
+	? null
+	: USE_BUNDLED_PI_MODULES
+		? path.resolve(import.meta.dir, "..")
+		: path.resolve(import.meta.dir, "../../../..");
+
+function isHostModuleImporter(importer: string): boolean {
+	if (!HOST_MODULES_ROOT) return false;
+	const queryIndex = importer.indexOf("?");
+	const filePath = queryIndex >= 0 ? importer.slice(0, queryIndex) : importer;
+	return relativePathWithinNormalizedRoot(HOST_MODULES_ROOT, path.resolve(filePath)) !== null;
+}
+
 function remapLegacyPiSpecifier(specifier: string): string | null {
 	if (!LEGACY_PI_SPECIFIER_FILTER.test(specifier)) {
 		return null;
@@ -2997,6 +3015,9 @@ function resolveLegacyPiSpecifier(args: { path: string; importer: string }): Leg
 	}
 	const remappedSpecifier = remapLegacyPiSpecifier(args.path);
 	if (!remappedSpecifier) {
+		return undefined;
+	}
+	if (remappedSpecifier === args.path && isHostModuleImporter(args.importer)) {
 		return undefined;
 	}
 

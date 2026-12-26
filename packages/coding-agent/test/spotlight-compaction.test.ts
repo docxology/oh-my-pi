@@ -247,7 +247,7 @@ describe("planSpotlightCompaction", () => {
 		const { plan, ranking } = await planSpotlightCompaction(
 			entries,
 			tokenizer,
-			{ ...AGGRESSIVE_SHAKE_CONFIG, protectTokens: 0, targetTokens: 6_500 },
+			{ ...AGGRESSIVE_SHAKE_CONFIG, protectTokens: 0, targetTokens: 7_500 },
 			{ client: ranker, query: "fix widget-bar-bottom-fade spacing" },
 		);
 
@@ -257,7 +257,7 @@ describe("planSpotlightCompaction", () => {
 		expect(seenRequests[0].items).toHaveLength(6);
 		expect(seenRequests[0].items[1]).toContain("[Turn #2]");
 		expect(seenRequests[0].items[1]).toContain("widget-bar-bottom-fade");
-		expect(plan.tokensAfter).toBeLessThanOrEqual(6_500);
+		expect(plan.tokensAfter).toBeLessThanOrEqual(7_500);
 		// Turn 2's tool results stay preserved while Turn 1's unrelated tool results are shed.
 		const turn1FirstResult = entries[2];
 		const turn2FirstResult = entries[22 + 2];

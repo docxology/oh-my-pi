@@ -553,14 +553,17 @@ export async function fetchReadUrl(
 	session: ToolSession,
 	params: { path: string; raw?: boolean },
 	signal?: AbortSignal,
-	options?: { ensureArtifact?: boolean },
+	options?: { ensureArtifact?: boolean; cache?: boolean },
 ): Promise<ReadUrlEntry> {
 	const { path: url, raw = false } = params;
 	const timeout = clampTimeout("fetch", 30, cfgToolsMaxTimeout.get(session.settings));
 	if (signal?.aborted) throw new ToolAbortError();
 
-	const cacheKey = urlReadCacheKey(session, url, raw);
-	const cached = getCachedUrlRead(session, cacheKey);
+	// Raw reads and one-off search materialization must observe the live response;
+	// only the read tool's rendered view is reused for repeated reads.
+	const useCache = options?.cache !== false && !raw;
+	const cacheKey = useCache ? urlReadCacheKey(session, url, raw) : undefined;
+	const cached = cacheKey ? getCachedUrlRead(session, cacheKey) : undefined;
 	if (cached) return options?.ensureArtifact ? attachReadUrlArtifact(session, cached) : cached;
 
 	const ctx: RenderContext = { session, raw, timeout, signal };
@@ -593,6 +596,7 @@ export async function fetchReadUrl(
 	// Failed/blocked pages may succeed on a retry, and images/giant bodies are not worth
 	// retaining. A cached successful text page saves a whole URL fetch for repeated reads.
 	if (
+		cacheKey &&
 		!entry.image &&
 		entry.details.method !== "failed" &&
 		entry.details.method !== "blocked" &&
@@ -691,7 +695,7 @@ export async function materializeReadUrlToFile(
 	signal?: AbortSignal,
 ): Promise<{ path: string; details: ReadUrlToolDetails }> {
 	if (!cfgFetchEnabled.get(session.settings)) throw new ToolError("URL reads are disabled by settings.");
-	const { content, details } = await fetchReadUrl(session, params, signal);
+	const { content, details } = await fetchReadUrl(session, params, signal, { cache: false });
 	// Without a session file there is no artifacts dir; a per-process temp dir still gives grep a file.
 	const root = session.getArtifactsDir?.();
 	const dir = root ? path.join(root, URL_SEARCH_DIR) : path.join(os.tmpdir(), "omp-url-search", String(process.pid));

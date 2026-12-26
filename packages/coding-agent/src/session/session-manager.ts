@@ -4790,6 +4790,9 @@ export class SessionManager {
 	async rewriteEntries(): Promise<void> {
 		using _writer = this.#moveWriter.enter();
 		this.#bodyRevision++;
+		// Prune/shake edits entries in place before asking for a full rewrite.
+		// Drop cached serialized lines so the rewritten body reflects them.
+		for (const entry of this.#entries) this.#lineCache.delete(entry);
 		if (!this.#persist || !this.#sessionFile) return;
 		await this.#rewriteAtomically();
 		// Readers that edited the journal in place may have loaded stowed fields.

@@ -877,7 +877,18 @@ describe("legacy-pi in-place module loading (issue #1674)", () => {
 		});
 		expect((await loadLegacy(dir)).local).toBe("local-ok");
 		const siblingUrl = `${await realUrl(path.join(dir, "unrelated.ts"))}?nonce=${Date.now()}`;
-		await expect(import(siblingUrl)).rejects.toThrow(/@earendil-works\/pi-ai/);
+		// Bun's auto-install can fetch the legacy scope from the registry in-process; probe without it.
+		const probe = Bun.spawnSync(
+			[
+				process.execPath,
+				"--no-install",
+				"--eval",
+				`import(${JSON.stringify(siblingUrl)}).then(() => process.exit(0), error => { console.error(error); process.exit(1); })`,
+			],
+			{ cwd: dir, stderr: "pipe", stdout: "pipe" },
+		);
+		expect(probe.exitCode).not.toBe(0);
+		expect(probe.stderr.toString()).toContain("@earendil-works/pi-ai");
 	});
 });
 
