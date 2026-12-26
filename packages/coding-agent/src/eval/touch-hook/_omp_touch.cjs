@@ -251,8 +251,9 @@ function candidateParent(file, directoryOp) {
 let relay;
 // Until the frame is on the channel: starting the relay worker and connecting, which a loaded machine slows.
 const SEND_TIMEOUT_MS = 10_000;
-// From the frame on the channel to its ACK. The broker answers within its own receipt timeout (1.5s).
-const ACK_TIMEOUT_MS = 2000;
+// From the frame on the channel to its ACK. The broker answers within its own receipt timeout (1.5s);
+// leave headroom for a loaded event loop on CI and developer machines.
+const ACK_TIMEOUT_MS = 5000;
 const MAX_PATH_BYTES = 65536;
 
 /**

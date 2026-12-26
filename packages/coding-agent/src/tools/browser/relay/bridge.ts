@@ -3135,8 +3135,13 @@ export class RelayBridge {
 	#emitToTab(tabKey: string, method: string, params: Record<string, unknown>): void {
 		const event = { targetId: pageTargetIdFromKey(tabKey), ...params };
 		const drivers = this.#tabDrivers(tabKey);
-		for (const conn of drivers) this.#emit(conn, method, event);
-		if (drivers.length > 0 || method !== "OMP.download") return;
+		// A tab Chrome detached for its PDF viewer still has a claimant but no page session. Deliver
+		// downloads only to connections driving a live page; otherwise hold them for the next worker
+		// that arms the tab, or a worker replaced during the detach loses the download.
+		const delivery =
+			method === "OMP.download" ? drivers.filter(conn => conn.sessionsForTab(tabKey, "page").length > 0) : drivers;
+		for (const conn of delivery) this.#emit(conn, method, event);
+		if (delivery.length > 0 || method !== "OMP.download") return;
 		// Between workers (Chrome detached the tab for its PDF viewer): the next one that arms the tab gets it.
 		const now = Date.now();
 		const held = (this.#heldTabEvents.get(tabKey) ?? []).filter(entry => now - entry.at < HELD_TAB_EVENT_MS);
