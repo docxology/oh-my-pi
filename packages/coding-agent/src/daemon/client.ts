@@ -69,6 +69,8 @@ const DIAL_RETRY_MS = 50;
  */
 const RESPAWN_MS = 1_000;
 const HELLO_TIMEOUT_MS = 10_000;
+/** Metadata queries should answer promptly; a stalled daemon must not hold a tool for 30s. */
+const CONTROL_REQUEST_TIMEOUT_MS = 5_000;
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 /** Module opens may load models or start language servers. */
 const MODULE_OPEN_TIMEOUT_MS = 120_000;
@@ -357,6 +359,10 @@ export function daemonRequestTimeoutMs(operation: DaemonOp): number {
 			return CALL_TIMEOUT_MS;
 		case "upgrade":
 			return UPGRADE_TIMEOUT_MS;
+		case "list":
+		case "describe":
+		case "ping":
+			return CONTROL_REQUEST_TIMEOUT_MS;
 		default:
 			return DEFAULT_REQUEST_TIMEOUT_MS;
 	}
