@@ -14,6 +14,7 @@
 
 ### Changed
 
+- Automatic web search fallback is capped at one configured provider timeout plus up to one minute of fallback time, so long chains cannot multiply a stalled provider across every candidate ([#8](https://github.com/docxology/oh-my-pi/pull/8) by [@docxology](https://github.com/docxology))
 - Full transcript rewrites reuse serialized lines for unchanged entries instead of re-stringifying the whole session ([#3](https://github.com/docxology/oh-my-pi/pull/3) by [@docxology](https://github.com/docxology))
 - Repeated URL reads in one session reuse a recent fetch for 30 seconds instead of downloading and rendering the page again ([#2](https://github.com/docxology/oh-my-pi/pull/2) by [@docxology](https://github.com/docxology))
 - When a hashline edit anchors on lines no read showed, the rejection prints the rows around them too and every shown row counts as read, so an edit off by a row or two applies on the resend; a header with no ops now names the op forms to put under it
