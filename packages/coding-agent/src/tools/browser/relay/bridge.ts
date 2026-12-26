@@ -3117,7 +3117,12 @@ export class RelayBridge {
 			}
 		}
 		if (item.state !== "in_progress") this.#downloadOwners.finished(itemKey);
-		if (owner.kind === "tab") this.#emitToTab(owner.tabKey, "OMP.download", { download: item });
+		if (owner.kind === "tab") {
+			const pdfUrl = this.#pendingPdfDownloads.get(owner.tabKey);
+			const holdAlso = pdfUrl !== undefined && (item.url === pdfUrl || item.finalUrl === pdfUrl);
+			if (holdAlso && item.state !== "in_progress") this.#pendingPdfDownloads.delete(owner.tabKey);
+			this.#emitToTab(owner.tabKey, "OMP.download", { download: item }, holdAlso);
+		}
 	}
 
 	/** Answer Chrome's filename choice for new download `id`, held while its browser names downloads. */
