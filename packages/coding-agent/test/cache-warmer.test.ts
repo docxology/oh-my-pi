@@ -553,7 +553,9 @@ describe("cache warmer lifecycle", () => {
 		const forced = harness({ decide: () => Promise.resolve("warm") });
 		start(forced);
 		forced.warmer.onAgentSettled();
-		await advance(60_000, 40);
+		// Advance in steps that land on the 4.5-minute refresh point; a 60s jump would
+		// fire the timer at the 5-minute expiry instead of at its scheduled time.
+		await advance(10_000, 240);
 		expect(forced.replays.length).toBeGreaterThan(0);
 		expect(forced.warmer.status).toMatchObject({ state: "inactive", reason: "30-minute idle safety limit reached" });
 	});

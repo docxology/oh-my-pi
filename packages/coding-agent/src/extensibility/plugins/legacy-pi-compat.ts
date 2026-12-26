@@ -1187,11 +1187,16 @@ function ensureLegacyPiOverridesReady(): Promise<void> {
 
 let isLegacyPiSpecifierShimInstalled = false;
 
-// In source/dev mode the host packages live under this root (`packages/` in the
-// monorepo or `node_modules/@oh-my-pi/` in an install). Canonical imports from
-// these files must resolve natively; remapping them to the compat shim makes
-// the shim's own `export * from "@oh-my-pi/pi-ai"` a self-cycle under Bun.
-const HOST_MODULES_ROOT = USE_BUNDLED_PI_MODULES ? null : path.resolve(import.meta.dir, "../../../..");
+// Host modules must resolve canonical imports natively; remapping them to the
+// bundled virtual shim makes the shim's own loader self-cycle under Bun (and
+// in source mode makes the shim's `export * from "@oh-my-pi/pi-ai"` a self-cycle).
+// In an npm bundle the host is the package that holds `dist/cli.js`; in source
+// mode it is `packages/` in the monorepo or `node_modules/@oh-my-pi/` installed.
+const HOST_MODULES_ROOT = isCompiledBinary()
+	? null
+	: USE_BUNDLED_PI_MODULES
+		? path.resolve(import.meta.dir, "..")
+		: path.resolve(import.meta.dir, "../../../..");
 
 function isHostModuleImporter(importer: string): boolean {
 	if (!HOST_MODULES_ROOT) return false;

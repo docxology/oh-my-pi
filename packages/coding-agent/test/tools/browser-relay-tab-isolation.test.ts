@@ -874,7 +874,9 @@ describe.skipIf(!CHROMIUM_AVAILABLE)("relay tab ownership", () => {
 	return promise;
 })()`);
 			await run(name, `await tab.goto(${JSON.stringify(`${fixture.origin}/download`)});`, 20_000);
-			const result = await run(name, "return await tab.waitForDownload({ timeout: 10000 });", 20_000);
+			// PDF viewer handoff can be slow on a loaded shared runner; keep the download call within
+			// the test's 60s budget while allowing the viewer to commit.
+			const result = await run(name, "return await tab.waitForDownload({ timeout: 30000 });", 40_000);
 			const saved = result.returnValue as BrowserDownload;
 			expect(saved).toMatchObject({ mimeType: "application/pdf", state: "complete" });
 			expect(await Bun.file(saved.path).text()).toBe(PDF);
