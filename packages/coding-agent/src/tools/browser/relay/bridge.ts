@@ -599,6 +599,8 @@ export class RelayBridge {
 	 * it), and whether Chrome's grace to download it by itself is over.
 	 */
 	readonly #tabPdfs = new Map<string, TabPdf>();
+	/** The PDF URL each tab's own download was requested for, until that item finishes. */
+	readonly #pendingPdfDownloads = new Map<string, string>();
 	#log: (message: string, data?: Record<string, unknown>) => void;
 	/** Tab-group appearance for driven tabs; null disables grouping. */
 	#group: { title: string; color: string } | null;
@@ -2333,6 +2335,7 @@ export class RelayBridge {
 		if (!tab) return;
 		this.#downloadOwners.tabClosed(tabKey);
 		this.#tabPdfs.delete(tabKey);
+		this.#pendingPdfDownloads.delete(tabKey);
 		if (this.#downloadNames.delete(tabKey)) void this.#syncDownloadNaming(tab.instanceId);
 		// The overlay went with the tab: a capture still in flight must not try to show it.
 		tab.overlayMounted = false;
@@ -3077,8 +3080,10 @@ export class RelayBridge {
 		if (!shown || this.#downloadOwners.downloaded(tabKey, pdf.url)) return;
 		const inst = this.#instances.get(shown.instanceId);
 		if (!inst?.socket || inst.info?.downloadsProtocol !== DOWNLOADS_PROTOCOL_VERSION) return;
+		this.#pendingPdfDownloads.set(tabKey, pdf.url);
 		this.#log("downloading the PDF a tab shows", { tabKey, url: redactUrlForLog(pdf.url) });
 		void this.#rpc({ op: "download", tabId: shown.tabId, url: pdf.url }, inst).catch(err => {
+			if (this.#pendingPdfDownloads.get(tabKey) === pdf.url) this.#pendingPdfDownloads.delete(tabKey);
 			this.#log("PDF download failed", { tabKey, error: err instanceof Error ? err.message : String(err) });
 		});
 	}
@@ -3112,7 +3117,12 @@ export class RelayBridge {
 			}
 		}
 		if (item.state !== "in_progress") this.#downloadOwners.finished(itemKey);
-		if (owner.kind === "tab") this.#emitToTab(owner.tabKey, "OMP.download", { download: item });
+		if (owner.kind === "tab") {
+			const pdfUrl = this.#pendingPdfDownloads.get(owner.tabKey);
+			const holdAlso = pdfUrl !== undefined && (item.url === pdfUrl || item.finalUrl === pdfUrl);
+			if (holdAlso && item.state !== "in_progress") this.#pendingPdfDownloads.delete(owner.tabKey);
+			this.#emitToTab(owner.tabKey, "OMP.download", { download: item }, holdAlso);
+		}
 	}
 
 	/** Answer Chrome's filename choice for new download `id`, held while its browser names downloads. */
@@ -3132,7 +3142,7 @@ export class RelayBridge {
 	 * Send a relay-private event about `tabKey` (named by its page `targetId`) on the root session of every connection
 	 * driving it: the tab's own sessions end while Chrome keeps it detached.
 	 */
-	#emitToTab(tabKey: string, method: string, params: Record<string, unknown>): void {
+	#emitToTab(tabKey: string, method: string, params: Record<string, unknown>, holdAlso = false): void {
 		const event = { targetId: pageTargetIdFromKey(tabKey), ...params };
 		const drivers = this.#tabDrivers(tabKey);
 		// A tab Chrome detached for its PDF viewer still has a claimant but no page session. Deliver
@@ -3141,7 +3151,7 @@ export class RelayBridge {
 		const delivery =
 			method === "OMP.download" ? drivers.filter(conn => conn.sessionsForTab(tabKey, "page").length > 0) : drivers;
 		for (const conn of delivery) this.#emit(conn, method, event);
-		if (delivery.length > 0 || method !== "OMP.download") return;
+		if (!holdAlso && (delivery.length > 0 || method !== "OMP.download")) return;
 		// Between workers (Chrome detached the tab for its PDF viewer): the next one that arms the tab gets it.
 		const now = Date.now();
 		const held = (this.#heldTabEvents.get(tabKey) ?? []).filter(entry => now - entry.at < HELD_TAB_EVENT_MS);

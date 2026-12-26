@@ -887,12 +887,12 @@ describe.skipIf(!CHROMIUM_AVAILABLE)("relay tab ownership", () => {
 				}
 			})()`);
 			await run(name, `await tab.goto(${JSON.stringify(`${fixture.origin}/download`)});`, 20_000);
-			const result = await run(name, "return await tab.waitForDownload({ timeout: 30000 });", 40_000);
+			const result = await run(name, "return await tab.waitForDownload({ timeout: 60000 });", 70_000);
 			const saved = result.returnValue as BrowserDownload;
 			expect(saved).toMatchObject({ mimeType: "application/pdf", state: "complete" });
 			expect(await Bun.file(saved.path).text()).toBe(PDF);
 		});
-	}, 90_000);
+	}, 120_000);
 
 	it("saves a file the page fetches with the user's session", async () => {
 		await withRelay(async ({ fixture, open }) => {

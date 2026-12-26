@@ -68,18 +68,26 @@ function getLink(sock: string): OwnerLink {
 
 /** Open a route for one tool step; missing touch tracking must not fail the tool. */
 export async function openDaemonTouch(step: string): Promise<DaemonTouchRoute | undefined> {
-	let link: OwnerLink | undefined;
-	try {
-		link = getLink(daemonTouchEndpoint());
-		const owner = await link.pending;
-		const id = await owner.open(step);
-		return { sock: link.sock, id, close: () => owner.revoke(id) };
-	} catch (error) {
-		if (link && shared === link && (!link.owner || link.owner.closed)) disconnect();
-		logger.debug("Daemon touch route unavailable", { error: errorMessage(error) });
-		return undefined;
-	} finally {
-		// Once open has returned, the route itself keeps the daemon alive.
-		if (link) releaseStartup(link);
+	// A shared daemon can be starting, restarting, or briefly busy under load; retry once before dropping tracking.
+	for (let attempt = 0; attempt < 2; attempt++) {
+		let link: OwnerLink | undefined;
+		try {
+			link = getLink(daemonTouchEndpoint());
+			const owner = await link.pending;
+			const id = await owner.open(step);
+			return { sock: link.sock, id, close: () => owner.revoke(id) };
+		} catch (error) {
+			if (link && shared === link && (!link.owner || link.owner.closed)) disconnect();
+			if (attempt === 0) {
+				await Bun.sleep(50);
+				continue;
+			}
+			logger.debug("Daemon touch route unavailable", { error: errorMessage(error) });
+			return undefined;
+		} finally {
+			// Once open has returned, the route itself keeps the daemon alive.
+			if (link) releaseStartup(link);
+		}
 	}
+	return undefined;
 }
