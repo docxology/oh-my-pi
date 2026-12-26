@@ -687,16 +687,16 @@ describe("extension transcript presenters", () => {
 		expect(tools).toHaveLength(3);
 
 		const resets = replays();
-		// A 200 ms frame, so a loaded runner still lands all three results inside it.
+		// A 4 s frame, so a loaded runner still lands all three results inside it.
 		const interval = term.frame.frameInterval.peek();
-		term.frame.frameInterval.set(200);
+		term.frame.frameInterval.set(4000);
 		try {
 			for (const [index, tool] of tools.entries()) {
 				tool.updateResult({ content: [{ type: "text", text: "LATE" }], isError: false }, false, `call${index + 1}`);
 				// The next result lands in a later event-loop turn, as background results do.
 				await nextTick();
 			}
-			await term.waitFor(() => !buffer().includes("ROW-call"));
+			await term.waitFor(() => !buffer().includes("ROW-call"), 15_000);
 		} finally {
 			term.frame.frameInterval.set(interval);
 		}

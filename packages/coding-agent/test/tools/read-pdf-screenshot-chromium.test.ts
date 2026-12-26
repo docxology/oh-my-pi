@@ -21,8 +21,8 @@ const CHROMIUM_AVAILABLE = await chromiumAvailable();
 // Before the fix each page came back blank about half the time, so eight
 // pages fail it on nearly every run.
 const PAGE_COUNT = 8;
-// Each render has its own 30 s deadline; on a running browser they take about 1 s.
-const TEST_TIMEOUT_MS = PAGE_COUNT * 30_000;
+// Each render has its own 60 s deadline; on a running browser they take about 1 s.
+const TEST_TIMEOUT_MS = PAGE_COUNT * 60_000;
 const IMAGE_SIZE = 1600;
 
 /** Side of page `page`'s black square as a fraction of the page, distinct per page. */

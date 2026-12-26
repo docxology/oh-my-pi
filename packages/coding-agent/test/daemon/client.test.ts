@@ -432,7 +432,7 @@ describe("daemon client", () => {
 		const realToken = await fs.readFile(daemonTokenPath(), "utf8");
 		try {
 			await fs.writeFile(daemonTokenPath(), "not-the-daemon-token");
-			// A retry loop would end in the 10s "did not answer" error instead of the daemon's verdict.
+			// A retry loop would end in the 20s "did not answer" error instead of the daemon's verdict.
 			await expect(daemonClient()).rejects.toThrow(/authentication failed/);
 			// Nothing replaced the daemon that refused the token.
 			expect((await keep.request({ op: "ping" })).pid).toBe(daemonPid);
