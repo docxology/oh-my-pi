@@ -22,8 +22,7 @@ const DB_FORM = `<form>
 </form>`;
 
 async function drainMicrotasks(): Promise<void> {
-	await Promise.resolve();
-	await Promise.resolve();
+	for (let i = 0; i < 20; i++) await Promise.resolve();
 }
 
 function createAskTool(): AskTool {

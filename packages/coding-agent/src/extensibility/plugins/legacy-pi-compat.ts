@@ -1187,6 +1187,19 @@ function ensureLegacyPiOverridesReady(): Promise<void> {
 
 let isLegacyPiSpecifierShimInstalled = false;
 
+// In source/dev mode the host packages live under this root (`packages/` in the
+// monorepo or `node_modules/@oh-my-pi/` in an install). Canonical imports from
+// these files must resolve natively; remapping them to the compat shim makes
+// the shim's own `export * from "@oh-my-pi/pi-ai"` a self-cycle under Bun.
+const HOST_MODULES_ROOT = USE_BUNDLED_PI_MODULES ? null : path.resolve(import.meta.dir, "../../../..");
+
+function isHostModuleImporter(importer: string): boolean {
+	if (!HOST_MODULES_ROOT) return false;
+	const queryIndex = importer.indexOf("?");
+	const filePath = queryIndex >= 0 ? importer.slice(0, queryIndex) : importer;
+	return relativePathWithinNormalizedRoot(HOST_MODULES_ROOT, path.resolve(filePath)) !== null;
+}
+
 function remapLegacyPiSpecifier(specifier: string): string | null {
 	if (!LEGACY_PI_SPECIFIER_FILTER.test(specifier)) {
 		return null;
@@ -2997,6 +3010,9 @@ function resolveLegacyPiSpecifier(args: { path: string; importer: string }): Leg
 	}
 	const remappedSpecifier = remapLegacyPiSpecifier(args.path);
 	if (!remappedSpecifier) {
+		return undefined;
+	}
+	if (remappedSpecifier === args.path && isHostModuleImporter(args.importer)) {
 		return undefined;
 	}
 

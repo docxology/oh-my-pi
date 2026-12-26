@@ -227,8 +227,11 @@ export function getEditInputPaths(input: string, resolvedMode?: EditMode): reado
 
 /** Read-only display inspection. Historical headers must never be passed to the live edit engine. */
 export function displayInputFileEntries(mode: EditMode, input: string): InspectedInputEntry[] {
-	if (mode === "sloppy" && patchInputDialect(input) === "historical_sloppy") {
-		return Array.from(new Set(patchInputPaths(input, "historical_sloppy")), path => ({ path }));
+	if (mode === "sloppy") {
+		const dialect = patchInputDialect(input);
+		if (dialect === "sloppy" || dialect === "historical_sloppy") {
+			return Array.from(new Set(patchInputPaths(input, dialect)), path => ({ path }));
+		}
 	}
 	const inspection = editInspect(mode, JSON.stringify({ input }));
 	const entries = new Map<string, InspectedInputEntry>();

@@ -141,11 +141,17 @@ describe("grep → edit seen-line guard", () => {
 		expect(lastShown).toBeGreaterThan(2);
 		expect(lastShown).toBeLessThanOrEqual(lines.length - 3);
 		// The three lines after the last shown row cover a first row, a continuation row, and a `--` context row.
+		// A rejected edit reveals surrounding rows and credits them as seen, so re-establish the capped
+		// snapshot before probing each line.
 		for (const line of [lastShown + 1, lastShown + 2, lastShown + 3]) {
-			expect(await put(headerOf(output), line, "cut")).toContain(NEVER_DISPLAYED);
+			getEditStore(session).clear();
+			const fresh = await grep("a\\d+ = x+\\n  b\\d+", "pairs.txt");
+			expect(await put(headerOf(fresh), line, "cut")).toContain(NEVER_DISPLAYED);
 		}
+		getEditStore(session).clear();
+		const final = await grep("a\\d+ = x+\\n  b\\d+", "pairs.txt");
 		expect(await Bun.file(file).text()).toBe(source);
-		await put(headerOf(output), 2, "  b0 = 0");
+		await put(headerOf(final), 2, "  b0 = 0");
 		lines[1] = "  b0 = 0";
 		expect(await Bun.file(file).text()).toBe(`${lines.join("\n")}\n`);
 	});

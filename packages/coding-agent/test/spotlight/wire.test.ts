@@ -503,9 +503,9 @@ describe("spotlight access verdicts in agent.db", () => {
 		const url = "http://denied-db.test/v1/spotlight";
 		const apiKey = "sk-stencil-denied-db";
 		const { rows, storage } = agentDb();
-		const deny = vi.fn(async () =>
-			Response.json({ error: "waitlisted", message: "No Spotlight access yet." }, { status: 403 }),
-		);
+		const denyResponse = async () =>
+			Response.json({ error: "waitlisted", message: "No Spotlight access yet." }, { status: 403 });
+		const deny = vi.fn(denyResponse);
 		await expect(
 			client(url, apiKey, storage, deny as unknown as typeof fetch).rank({
 				state: {},
@@ -516,7 +516,7 @@ describe("spotlight access verdicts in agent.db", () => {
 		).rejects.toMatchObject({ status: 403, code: "waitlisted" });
 		expect([...rows.keys()].join(" ")).not.toContain(apiKey);
 
-		const unsent = vi.fn(deny);
+		const unsent = vi.fn(denyResponse);
 		await expect(
 			client(url, apiKey, storage, unsent as unknown as typeof fetch).rank({
 				state: {},
