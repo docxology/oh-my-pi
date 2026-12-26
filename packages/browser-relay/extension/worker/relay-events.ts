@@ -32,7 +32,9 @@ const decidedNames = new Map<number, string | undefined>();
 /** Names this extension gave its own downloads (`chrome.downloads.download`), by URL, for the filename listener. */
 const ownNames = new Map<string, string>();
 /** Downloads the relay asked for (`download`), by URL until Chrome creates the item: the tab they are for. */
-const relayRequests = new Map<string, number>();
+const relayRequests = new Map<string, { tabId: number }>();
+/** How long a relay download request waits for Chrome's `onCreated`, which can follow the download promise. */
+const RELAY_DOWNLOAD_REQUEST_MS = 10_000;
 /** Chrome's items for the relay's `download` requests: forwarded like a page's. */
 const relayItems = new Set<number>();
 /** The name Chrome suggested for each running download, before any rename, by id. */
@@ -46,11 +48,18 @@ function basename(file: string): string {
 /** Download `url` with the user's session for tab `tabId` (relay `download`); its items name that tab. */
 export async function downloadForTab(tabId: number, url: string): Promise<{ downloadId: number }> {
 	if (chrome.downloads === undefined) throw new Error("this browser exposes no downloads API to the omp extension");
-	relayRequests.set(url, tabId);
+	const request = { tabId };
+	relayRequests.set(url, request);
 	try {
 		return { downloadId: await chrome.downloads.download({ url }) };
+	} catch (error) {
+		if (relayRequests.get(url) === request) relayRequests.delete(url);
+		throw error;
 	} finally {
-		relayRequests.delete(url);
+		// Chrome can announce the item after download() resolves; keep the mapping until onCreated consumes it.
+		setTimeout(() => {
+			if (relayRequests.get(url) === request) relayRequests.delete(url);
+		}, RELAY_DOWNLOAD_REQUEST_MS);
 	}
 }
 
@@ -143,7 +152,7 @@ export function installRelayEvents(): void {
 	// The extension's own downloads (GIF exports) are no page's.
 	chrome.downloads?.onCreated.addListener(item => {
 		// Chrome may announce the extension's own item before it names the extension as its starter.
-		let tabId = relayRequests.get(item.url);
+		let tabId = relayRequests.get(item.url)?.tabId;
 		if (tabId !== undefined) {
 			relayRequests.delete(item.url);
 			relayItems.add(item.id);

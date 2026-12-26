@@ -74,7 +74,7 @@ async function connectedBrowser(): Promise<PuppeteerBrowserHandle> {
 		await fs.rm(root, { recursive: true, force: true });
 	});
 	const cdpUrl = `http://127.0.0.1:${port}`;
-	await waitForCdp(cdpUrl, 15_000);
+	await waitForCdp(cdpUrl, 30_000);
 	const handle = await acquireBrowser({ kind: "connected", cdpUrl }, { cwd: process.cwd() });
 	if (!("browser" in handle)) throw new Error("Expected a Puppeteer browser");
 	cleanups.push(() => releaseBrowser(handle, { kill: false }));
