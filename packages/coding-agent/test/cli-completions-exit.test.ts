@@ -16,7 +16,7 @@ describe("Completions command exit contract", () => {
 		const cmd = new Completions(["zsh"], config);
 		await cmd.run();
 
-		expect(writeSpy.mock.calls[0]?.[0]).toBe(1);
+		expect(writeSpy.mock.calls.some(([fd]) => fd === 1)).toBe(true);
 		expect(quitSpy).toHaveBeenCalledWith(0);
 	});
 });

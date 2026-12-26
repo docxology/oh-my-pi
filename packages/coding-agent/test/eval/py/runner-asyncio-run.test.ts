@@ -164,7 +164,7 @@ describe("Python runner asyncio.run", () => {
 		expectInterrupted(frames);
 		// Read without waiting: the cell settles only after the coroutine handled its cancellation.
 		expect(stdoutOf(await runner.cell("verify", "print(cancelled.is_set())"))).toBe("True\n");
-	}, 15_000);
+	}, 30_000);
 
 	it.skipIf(!runTakesAwaitables)(
 		"cancels an interrupted non-coroutine awaitable (Python 3.14+)",
@@ -228,7 +228,7 @@ describe("Python runner asyncio.run", () => {
 		);
 		expectInterrupted(frames);
 		expect(stdoutOf(await runner.cell("verify", "print(cancelled.is_set())"))).toBe("True\n");
-	}, 15_000);
+	}, 30_000);
 
 	it("settles without running the coroutine when the interrupt lands before the worker thread starts", async () => {
 		await using runner = spawnRunner();

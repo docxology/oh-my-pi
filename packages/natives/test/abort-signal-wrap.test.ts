@@ -11,29 +11,50 @@ const COUNT = 10_000;
 const MAX_GROWTH_BYTES = 256 * 1024;
 const TIMEOUT_MS = 60_000;
 
-const UNITS: Record<string, number> = { B: 1, KiB: 1024, MiB: 1024 * 1024 };
+const UNITS: Record<string, number> = { B: 1, KiB: 1024, MiB: 1024 * 1024, GiB: 1024 * 1024 * 1024 };
 /** A mimalloc size column: bare `0`, or a number with an optional unit. */
 const SIZE = String.raw`(0(?![.\d])(?:\s+[A-Za-z]+)?|\d+(?:\.\d+)?(?:\s+[A-Za-z]+)?)`;
 const BIN_S_LINE = new RegExp(String.raw`^\s*bin\s+S\s+\d+\s*:\s*${SIZE}\s*${SIZE}\s*${SIZE}`);
+/** Bun 1.5's mimalloc dump lists small bins as a size table instead of `bin S` rows. */
+const SMALL_BIN_MAX = 16 * 1024;
+function sizeBytes(value: string): number {
+	const match = /^(\d+(?:\.\d+)?)(?:\s+(B|KiB|MiB|GiB))?$/.exec(value.trim());
+	if (!match) throw new Error(`unsupported mimalloc size value "${value}"`);
+	return Math.round(Number(match[1]) * (match[2] ? UNITS[match[2]]! : 1));
+}
 
 /**
  * Sums the `current` column (the third size) of a mimalloc dump's `bin S` lines. Any unknown format throws, so
  * a changed Bun dump format fails the test rather than silently passing.
  */
 function smallBinBytes(dump: string): number {
+	const lines = dump.split(/\r?\n/);
 	let total = 0;
 	let bins = 0;
-	for (const line of dump.split(/\r?\n/)) {
+	for (const line of lines) {
 		if (!/^\s*bin\s+S\s+\d+\s*:/.test(line)) continue;
 		const current = BIN_S_LINE.exec(line)?.[3];
 		if (current === undefined) throw new Error(`malformed mimalloc bin S line: ${line}`);
 		bins++;
 		if (current === "0") continue;
-		const match = /^(\d+(?:\.\d+)?)\s+(B|KiB|MiB)$/.exec(current);
-		if (!match) throw new Error(`unsupported mimalloc current value "${current}" in line: ${line}`);
-		total += Math.round(Number(match[1]) * UNITS[match[2]]);
+		total += sizeBytes(current);
 	}
-	if (bins === 0) throw new Error("mimalloc dump contained no bin S lines");
+	if (bins > 0) return total;
+	// Bun 1.5 prints `blocks of size peak total current` rows whose numeric sizes up to 16 KiB
+	// are the small bins (the old `bin S` format was replaced).
+	const header = lines.findIndex(line => /^\s*blocks of size\s+peak\s+total\s+current\s*$/.test(line));
+	if (header >= 0) {
+		for (const line of lines.slice(header + 1)) {
+			if (!line.trim()) break;
+			const match = /^\s*(\d+)\s+\S+\s+\S+\s+(\S+)\s*$/.exec(line);
+			if (!match) continue;
+			const size = Number(match[1]!);
+			if (size > SMALL_BIN_MAX) continue;
+			bins++;
+			total += sizeBytes(match[2]!);
+		}
+	}
+	if (bins === 0) throw new Error("mimalloc dump contained no small-bin rows");
 	return total;
 }
 
