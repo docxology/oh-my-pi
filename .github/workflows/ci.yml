@@ -457,6 +457,13 @@ jobs:
          # local cache. The vmon runner hands GitHub's results URL to node
          # actions (not run steps) as ACTIONS_RESULTS_ORL, so a script action
          # looks it up and the probe and save below talk to GitHub.
+         - name: Save PR native addon cache entry
+           if: github.event_name == 'pull_request' && steps.natives-cache.outputs.cache-hit != 'true'
+           continue-on-error: true
+           uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+           with:
+              path: ci-natives
+              key: ${{ steps.natives-key.outputs.key }}
          - name: Probe native addon cache entry
            id: natives-cache-probe
            if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
