@@ -417,6 +417,11 @@ jobs:
               for target in $NATIVES_X64_TARGETS; do
                 bazelisk --bazelrc="${{ steps.cache.outputs.rc }}" build "//:$target" 2>&1 | tee -a "$RUNNER_TEMP/bazel-build.log"
               done
+              # A restore-key prefix can leave an older addon in ci-natives; its read-only files make cp fail.
+              if [ -e ci-natives ]; then
+                chmod -R u+w ci-natives 2>/dev/null || true
+                rm -rf ci-natives
+              fi
               for target in $NATIVES_X64_TARGETS; do
                 mkdir -p "ci-natives/$target"
                 cp -L bazel-bin/"$target"/*.node "ci-natives/$target/"
