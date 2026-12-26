@@ -285,9 +285,14 @@ jobs:
          - name: Rust tests
            # The ulimit guard runs in the step that launches the bazel server
            # (limits are per-process and the server persists across steps).
+           # Test binaries stay on the host platform: the hermetic linux-x64
+           # platform pins glibc 2.17, whose libc lacks gettid, which rustc's
+           # std references in test links. --build_tests_only keeps the test
+           # command from also building the non-test pi_natives cdylib under
+           # the host's gold linker, where two version scripts conflict.
            run: |
               if [ "$(ulimit -Sn)" != unlimited ] && [ "$(ulimit -Sn)" -lt 65536 ]; then ulimit -Sn 65536 || true; fi
-              bazelisk --bazelrc="${{ steps.cache.outputs.rc }}" test --platforms=//bazel/platforms:linux-x64 //crates/...
+              bazelisk --bazelrc="${{ steps.cache.outputs.rc }}" test --build_tests_only //crates/...
          # Clippy scope mirrors `cargo clippy --workspace` (libraries only, no
          # test targets) plus the strict/default split: crates with
          # `[lints] workspace = true` get the workspace policy.
