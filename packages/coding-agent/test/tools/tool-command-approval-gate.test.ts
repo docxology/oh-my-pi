@@ -192,10 +192,10 @@ it.each([
 describe("tool-command approval inside a bash run", () => {
 	it("pauses the run's deadline while the approval dialog is open (#22214)", async () => {
 		const sessionManager = SessionManager.inMemory(root.path());
-		// The user answers after the run's 1 s timeout would have passed. Real time: the native shell's
+		// The user answers after the run's 3 s timeout would have passed. Real time: the native shell's
 		// deadline runs on the platform clock, which fake timers do not drive.
 		const select = vi.fn(async (_title: string, options: string[]) => {
-			await Bun.sleep(1_500);
+			await Bun.sleep(4_500);
 			return options[0];
 		});
 		const executed: unknown[] = [];
@@ -211,7 +211,7 @@ describe("tool-command approval inside a bash run", () => {
 
 		const result = await bash.execute(
 			"call",
-			{ command: `${COMMENT_TOOL} --body hi && echo done`, timeout: 1 },
+			{ command: `${COMMENT_TOOL} --body hi && echo done`, timeout: 3 },
 			undefined,
 			undefined,
 			context(sessionManager, settings),
