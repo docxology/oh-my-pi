@@ -58,15 +58,26 @@ export async function openCellTouchLog(
 	stepId?: string,
 ): Promise<CellTouchLog | undefined> {
 	if (!session?.recordFileChange && !onFileChange) return undefined;
-	const route = await openDaemonTouch(stepId ?? crypto.randomUUID());
+	let route = await openDaemonTouch(stepId ?? crypto.randomUUID());
 	if (!route) return undefined;
 	let live: TouchSession;
 	try {
 		live = TouchSession.open(route.id, getFileChangePrivacy({ session }));
 	} catch (error) {
 		route.close();
-		logger.warn("Eval touch channel unavailable", { error: String(error) });
-		return undefined;
+		// A route can fail once while the shared daemon is restarting; one fresh route is enough to know.
+		await Bun.sleep(50);
+		route = await openDaemonTouch(stepId ?? crypto.randomUUID());
+		if (!route) return undefined;
+		try {
+			live = TouchSession.open(route.id, getFileChangePrivacy({ session }));
+		} catch (retryError) {
+			route.close();
+			logger.warn("Eval touch channel unavailable", {
+				error: String(retryError ?? error),
+			});
+			return undefined;
+		}
 	}
 	// Syncs and the final record run one at a time, in call order.
 	let queue = Promise.resolve();
