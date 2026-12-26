@@ -7,7 +7,7 @@ import { ToolAbortError, ToolError } from "./tool-errors";
 
 const PDF_IMAGE_MEMBER_RE = /^(.*\.pdf):(.*)$/i;
 const PDF_PAGE_MEMBER_RE = /^(?:p|page[-_]?)(\d+)(?:[-_].*)?\.png$/i;
-const PDF_RENDER_TIMEOUT_MS = 30_000;
+const PDF_RENDER_TIMEOUT_MS = 60_000;
 // The viewer fits the page into the tab (`view=Fit`); a square viewport gives portrait and landscape pages
 // the same long side. In the default 1024x576 tab a letter page came back 441x568, too small for 8 pt print.
 const PDF_VIEWPORT = { width: 874, height: 874, deviceScaleFactor: 1 };

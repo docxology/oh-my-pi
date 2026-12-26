@@ -60,7 +60,7 @@ export { canonicalProjectDir };
 /** Per-attempt dial timeout. */
 const DIAL_TIMEOUT_MS = 250;
 /** How long a freshly spawned (or re-exec'ing, or exiting) daemon gets to start answering. */
-const START_TIMEOUT_MS = 10_000;
+const START_TIMEOUT_MS = 20_000;
 const DIAL_RETRY_MS = 50;
 /**
  * Spawn again when nothing answered this long after the last spawn: that daemon
@@ -68,7 +68,7 @@ const DIAL_RETRY_MS = 50;
  * client's launch claim holds back every other client's spawn.
  */
 const RESPAWN_MS = 1_000;
-const HELLO_TIMEOUT_MS = 10_000;
+const HELLO_TIMEOUT_MS = 20_000;
 /** Metadata queries should answer promptly; a stalled daemon must not hold a tool for 30s. */
 const CONTROL_REQUEST_TIMEOUT_MS = 5_000;
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
