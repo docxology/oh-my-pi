@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+title: "oh-my-pi (omp): a coding agent with the IDE wired in"
+type: software
+authors:
+  - family-names: "Zechner"
+    given-names: "Mario"
+  - family-names: "Bölük"
+    given-names: "Can"
+  - name: "Stencil Labs, Inc."
+version: "19.5.0"
+date-released: 2026-12-26
+license: MIT
+repository-code: "https://github.com/docxology/oh-my-pi"
+url: "https://github.com/docxology/oh-my-pi"
+# Upstream: https://github.com/can1357/oh-my-pi (fork lineage: https://github.com/badlogic/pi-mono)

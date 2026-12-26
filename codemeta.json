@@ -1,0 +1,17 @@
+{
+  "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
+  "@type": "SoftwareSourceCode",
+  "name": "oh-my-pi",
+  "description": "oh-my-pi (omp): a coding agent with the IDE wired in, spanning a TypeScript/Bun workspace, a Rust core, Python SDK components, Bazel and Nix build support.",
+  "version": "19.5.0",
+  "license": "https://spdx.org/licenses/Apache-2.0",
+  "codeRepository": "https://github.com/docxology/oh-my-pi",
+  "author": [
+    {
+      "@type": "Person",
+      "givenName": "Daniel Ari",
+      "familyName": "Friedman"
+    }
+  ],
+  "dateCreated": "2026-12-26"
+}

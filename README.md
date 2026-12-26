@@ -738,3 +738,18 @@ _made for terminals that stay open_
 - [npm](https://www.npmjs.com/package/@oh-my-pi/pi-coding-agent)
 - [Discord](https://discord.gg/4NMW9cdXZa)
 - [MIT](https://github.com/can1357/oh-my-pi/blob/main/LICENSE)
+
+<!-- docxology-public-standard -->
+## Public-repository standard
+
+This repository follows the docxology public-repository standard
+([`docs/repository-standard.md`](docs/repository-standard.md)).
+
+- **Documentation:** [`docs/README.md`](docs/README.md) · [`docs/documentation-index.md`](docs/documentation-index.md) · [`docs/verification.md`](docs/verification.md)
+- **Guides:** [`docs/guides/getting-started.md`](docs/guides/getting-started.md) · [`docs/guides/testing.md`](docs/guides/testing.md) · [`docs/guides/manuscript-rendering.md`](docs/guides/manuscript-rendering.md) · [`docs/guides/versioning-and-releases.md`](docs/guides/versioning-and-releases.md)
+- **Manuscript:** [`docs/manuscript/README.md`](docs/manuscript/README.md)
+- **API reference:** [`docs/api/README.md`](docs/api/README.md)
+- **Tests:** `bun run test (TypeScript/Bun) and python3 -m pytest -x sdk/python/omp-rpc/tests python/robomp/tests` (see [`tests/`](tests/) and CI under [`.github/workflows/`](.github/workflows/))
+- **License:** see [`LICENSE`](LICENSE)
+- **Citation:** see [`CITATION.cff`](CITATION.cff) and [`CHANGELOG.md`](CHANGELOG.md)
+

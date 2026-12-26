@@ -1,0 +1,27 @@
+paper:
+  title: 'oh-my-pi (omp): a coding agent with the IDE wired in'
+  version: 19.5.0
+authors:
+- name: Daniel Ari Friedman
+  orcid: 0000-0001-6232-9096
+  affiliation: Active Inference Institute
+- name: Upstream oh-my-pi contributors
+keywords:
+- docxology
+- oh-my-pi
+- coding agent
+- TypeScript
+- Rust
+publication:
+  github_repository: docxology/oh-my-pi
+  repository_url: https://github.com/docxology/oh-my-pi
+  release_status: mirrored fork snapshot 19.5.0
+  journal: Public project manuscript
+  visibility: public
+files:
+- 00_abstract.md
+- 01_introduction.md
+- 02_methods.md
+- 03_results.md
+- 04_discussion.md
+- 99_references.md
