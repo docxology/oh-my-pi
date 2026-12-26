@@ -599,7 +599,8 @@ async fn endless_nul_input_is_not_kept() {
 	assert!(result.timed_out, "{result:?}");
 	let read = read1 - read0;
 	let grew = rss1.saturating_sub(rss0);
-	assert!(read >= 1 << 20, "the read did not run: {read} bytes read in 1 s");
+	// A loaded runner can read under 1 MiB/s while the read still runs; 256 KiB keeps the liveness check meaningful.
+	assert!(read >= 256 << 10, "the read did not run: {read} bytes read in 1 s");
 	assert!(grew < read / 4, "kept {grew} bytes of {read} read");
 }
 
