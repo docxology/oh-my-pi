@@ -50,7 +50,7 @@ _SYNC_ENV = "PI_TOUCH_SYNC"
 _SOCK_ENV = "PI_TOUCH_SOCK"
 _ID_ENV = "PI_TOUCH_ID"
 # How long a request (or opening a busy pipe) waits for the host.
-_TIMEOUT = 2.0
+_TIMEOUT = 5.0
 _MAX_PATH_BYTES = 65536
 _MAX_DIRECTORIES = 4096
 _ROUTE_ID = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")

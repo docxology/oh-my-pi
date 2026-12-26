@@ -691,7 +691,14 @@ describe("wrapLeakedThinkingStream", () => {
 			);
 		const early = await project(true);
 		const late = await project(false);
-		expect(late.result.content).toEqual(early.result.content);
+		// Thinking duration is wall-clock elapsed time; this assertion covers the healed pieces and signatures.
+		const withoutDuration = (content: typeof early.result.content) =>
+			content.map(block => {
+				if (block.type !== "thinking") return block;
+				const { duration: _duration, ...rest } = block;
+				return rest;
+			});
+		expect(withoutDuration(late.result.content)).toEqual(withoutDuration(early.result.content));
 		expect(textSignatures(late.result)).toEqual(["sig", "thinking", "sig"]);
 	});
 

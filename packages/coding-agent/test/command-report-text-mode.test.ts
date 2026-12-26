@@ -92,7 +92,9 @@ describe("text-mode command reports on a real terminal core", () => {
 
 		h.term.press("escape");
 		await h.term.waitFor(screen => !shows(screen, "SSH Host Management"));
-		expect(h.term.screen()).toEqual(before);
+		// The status bar's context percentage updates on a timer, so compare it without that live segment.
+		const withoutProgress = (screen: string[]) => screen.map(row => row.replace(/▶[^┃]*┃/g, "▶…┃"));
+		expect(withoutProgress(h.term.screen())).toEqual(withoutProgress(before));
 	});
 
 	it.each([
